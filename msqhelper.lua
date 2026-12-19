@@ -93,12 +93,25 @@ local function isTrialOptedOut(trial)
     return trial ~= nil and optOuts[trial.key] == true
 end
 
-local function isDungeonEnabled(questId)
-    return not isTrialOptedOut(unsupportedTrialByQuestId[questId])
+-- ContentFinderCondition: only mapped trials (ContentType 4) with AllowUndersized.
+-- Values are territories, not queue IDs. Never solo-queue an alliance raid or Interphos.
+local soloTrialMaps = {
+    [59]=292, [60]=293, [61]=294, [66]=1067, [72]=281, [77]=374, [79]=377, [84]=426,
+    [86]=432, [88]=436, [90]=437, [169]=559, [239]=679, [243]=674, [263]=719, [537]=778,
+    [657]=845, [666]=846, [687]=847, [738]=922, [796]=997, [802]=992, [870]=1071,
+    [886]=1095, [949]=1140, [964]=1168,
+}
+
+---@param dungeonId integer|nil
+---@return boolean
+local function wantsSoloTrial(dungeonId)
+    return dungeonId ~= nil and NoobgamConfigManager.Config.soloUnsyncedTrials == true and soloTrialMaps[dungeonId] ~= nil
 end
+MsqClearHelper.WantsSoloTrial = wantsSoloTrial
 
 local function isKdfProfileEnabled(dutyId)
-    return not isTrialOptedOut(unsupportedTrialByDutyId[dutyId])
+    local solo = MsqClearHelper.SoloTrial
+    return (solo ~= nil and soloTrialMaps[solo.id] == dutyId) or not isTrialOptedOut(unsupportedTrialByDutyId[dutyId])
 end
 
 MsqClearHelper.QuestStepIdToDungeonId = questStepIdToDungeonId
@@ -294,6 +307,7 @@ function MsqClearHelper.DumpDebugState(reason)
         localmapid = Player.localmapid,
         config = {
             mode = NoobgamConfigManager and NoobgamConfigManager.Config and NoobgamConfigManager.Config.mode or nil,
+            soloUnsyncedTrials = NoobgamConfigManager.Config.soloUnsyncedTrials == true,
             useDutyFinder = NoobgamConfigManager and NoobgamConfigManager.Config and NoobgamConfigManager.Config.useDutyFinder or nil,
             doNotUseHelpers = NoobgamConfigManager and NoobgamConfigManager.Config and NoobgamConfigManager.Config.doNotUseHelpers or nil,
         },
@@ -456,10 +470,9 @@ end
 function MsqClearHelper.DetectNeededDungeon()
     for questId, steps in pairs(questStepIdToDungeonId) do
         local completed = Quest:IsQuestCompleted(questId, false)
-        if isDungeonEnabled(questId) and not completed then
-            local currentStepId = Quest:GetQuestCurrentStep(questId, false)
-            if steps[currentStepId] ~= nil then
-                local dungeonId = steps[currentStepId]
+        if not completed then
+            local dungeonId = steps[Quest:GetQuestCurrentStep(questId, false)]
+            if dungeonId and (wantsSoloTrial(dungeonId) or not isTrialOptedOut(unsupportedTrialByQuestId[questId])) then
                 return dungeonId
             end
         end
@@ -574,6 +587,7 @@ function MsqClearHelper.Reset()
     MsqClearHelper.PfReadyAt = nil
     MsqClearHelper.JoinPfScheduled = false
     MsqClearHelper.HelperOptOutCleaned = false
+    MsqClearHelper.SoloTrial = nil
     if MsqClearHelper.Role == "host" then
         FileDelete(sharedStatePath)
         if farmer then
@@ -735,6 +749,110 @@ local function updateHost()
     return false
 end
 
+-- The DF flags are character-wide. Read both before changing either, confirm
+-- changes through the UI, then restore the original flags when the run ends.
+---@class SoloTrialRun
+---@field id integer Duty Finder ID, not territory ID
+---@field original? {under: string, sync: string}
+---@field confirming? 'pending'|'applied'
+---@field edited? boolean
+---@field submitted? boolean
+---@field finishing? boolean
+
+---@param solo SoloTrialRun
+---@param restoring boolean
+local function setSoloFinderSettings(solo, restoring)
+    local panel = "ContentsFinderSetting"
+    if solo.confirming then
+        if not IsControlOpen(panel) then
+            solo.confirming = nil
+            solo.edited = nil
+            return true
+        elseif solo.confirming == "applied" then
+            -- Some builds leave the settings panel visible after applying.
+            closeIfOpen(panel)
+            wait(500)
+            return false
+        end
+    elseif not IsControlOpen(panel) then
+        if IsControlOpen("ContentsFinder") then
+            UseControlAction("ContentsFinder", "Settings")
+        else
+            ActionList:Get(10, 33):Cast()
+        end
+        wait(500)
+        return false
+    end
+
+    local under = tostring(GetControlData(panel, "UnderSizedParty"))
+    local sync = tostring(GetControlData(panel, "LevelSync"))
+    if (under ~= "true" and under ~= "false") or (sync ~= "true" and sync ~= "false") then
+        logThrottled("soloSettings", 30000, "Waiting for readable unrestricted party and level sync settings")
+    else
+        solo.original = solo.original or { under = under, sync = sync }
+        local targetUnder = restoring and solo.original.under or "true"
+        local targetSync = restoring and solo.original.sync or "false"
+        -- Level Sync is editable while unrestricted party is on.
+        if under ~= "true" and (targetUnder == "true" or sync ~= targetSync) then
+            solo.edited = true
+            UseControlAction(panel, "UnderSizedParty", 1)
+        elseif sync ~= targetSync then
+            solo.edited = true
+            UseControlAction(panel, "LevelSync", targetSync == "true" and 1 or 0)
+        elseif under ~= targetUnder then
+            solo.edited = true
+            UseControlAction(panel, "UnderSizedParty", 0)
+        elseif solo.edited then
+            solo.confirming = UseControlAction(panel, "Confirm") and "applied" or "pending"
+        else
+            -- Already correct; Confirm can be disabled on a clean panel.
+            solo.confirming = "applied"
+            closeIfOpen(panel)
+        end
+    end
+    wait(500)
+    return false
+end
+
+local function finishSoloTrial(solo)
+    if not solo.finishing then
+        solo.finishing = true
+        solo.confirming = nil
+    end
+    if solo.original then
+        if not setSoloFinderSettings(solo, true) then return end
+        closeIfOpen("ContentsFinder")
+    end
+    log("Solo trial " .. solo.id .. " released; returning to Bootstrap")
+    MsqClearHelper.Reset()
+end
+
+local function queueSoloTrial(solo)
+    if table.valid(EntityList.myparty) or table.valid(EntityList.crossworldparty) then
+        logThrottled("soloParty", 30000, "Solo trial paused: leave the current party first")
+    elseif IsControlOpen("ContentsFinderConfirm") then
+        if solo.submitted then
+            UseControlAction("ContentsFinderConfirm", "Confirm")
+        else
+            logThrottled("soloOtherQueue", 30000, "Solo trial paused: resolve the existing duty queue first")
+        end
+    elseif Duty:GetQueueStatus() == 0 then
+        if solo.submitted then
+            solo.submitted = false
+            log("Solo trial entry was cancelled or rejected; retrying in 30s")
+            wait(30000)
+            return
+        end
+        if not setSoloFinderSettings(solo, false) then return end
+        log("Queueing solo unsynced MSQ trial " .. solo.id)
+        Duty:JoinDuty(2, solo.id)
+        solo.submitted = true
+        wait(5000)
+        return
+    end
+    wait(1000)
+end
+
 local function updateFarmer()
     gStuckRemesh = false
 
@@ -755,20 +873,31 @@ local function updateFarmer()
         return true
     end
 
-    if IsControlOpen("ContentsFinderConfirm") then
+    local neededDungeon = MsqClearHelper.DetectNeededDungeon()
+    local wantsSolo = wantsSoloTrial(neededDungeon)
+    local solo = MsqClearHelper.SoloTrial
+    if solo and (solo.finishing or not wantsSolo or neededDungeon ~= solo.id) then
+        -- A submitted entry can still be pending when the setting changes.
+        if solo.submitted and (Duty:GetQueueStatus() ~= 0 or IsControlOpen("ContentsFinderConfirm")) then
+            queueSoloTrial(solo)
+        else
+            finishSoloTrial(solo)
+        end
+        return true
+    end
+    if not wantsSolo and IsControlOpen("ContentsFinderConfirm") then
         log("Confirming dungeon entry")
         UseControlAction("ContentsFinderConfirm", "Confirm")
         wait(2000)
         return true
     end
 
-    if MsqClearHelper.CurrentDungeonId and (table.valid(EntityList.myparty) or table.valid(EntityList.crossworldparty)) then
+    if not wantsSolo and MsqClearHelper.CurrentDungeonId and (table.valid(EntityList.myparty) or table.valid(EntityList.crossworldparty)) then
         log("In party, waiting for dungeon entry")
         wait(2000)
         return true
     end
 
-    local neededDungeon = MsqClearHelper.DetectNeededDungeon()
     local doNotUseHelpers = NoobgamConfigManager.Config.doNotUseHelpers == true
     local useDutyFinder = NoobgamConfigManager.Config.useDutyFinder == true
     MsqClearHelper.NeededDungeon = neededDungeon
@@ -800,6 +929,19 @@ local function updateFarmer()
             return
         end
         NoobgamPrivateAPI.SetKDFToNone()
+
+        if wantsSolo then
+            if not solo then
+                MsqClearHelper.UnregisterClear()
+                MsqClearHelper.UnpublishPfReady(Player.name)
+                MsqClearHelper.CurrentDungeonId = nil
+                MsqClearHelper.JoinPfScheduled = false
+                solo = { id = neededDungeon }
+                MsqClearHelper.SoloTrial = solo
+            end
+            queueSoloTrial(solo)
+            return true
+        end
 
         -- Duty Finder normally handles only duties that cannot use the helper
         -- clear flow. With helpers disabled it becomes the route for every
@@ -882,7 +1024,7 @@ end
 local function leaveDuty()
     local info = Duty:GetActiveDutyInfo()
     local in_dungeon = table.valid(info)
-    MsqClearHelper.NeedToDisband = true
+    MsqClearHelper.NeedToDisband = MsqClearHelper.SoloTrial == nil
     if in_dungeon then
         MsqClearHelper.InDungeon = true
     end
@@ -987,13 +1129,20 @@ function MsqClearHelper.Update()
         return true
     end
 
+    local inDungeon = table.valid(Duty:GetActiveDutyInfo())
+    local solo = MsqClearHelper.SoloTrial
+    if inDungeon and solo and (not solo.submitted or soloTrialMaps[solo.id] ~= Player.localmapid) then
+        -- A pre-existing queue may have been accepted manually. Do not fight
+        -- or click the exit of a duty we did not register for.
+        wait(1000)
+        return true
+    end
     local exit = NoobgamUtils.PickClosestExit()
-    if table.valid(Duty:GetActiveDutyInfo()) and exit ~= nil and exit.targetable then
+    if inDungeon and exit ~= nil and exit.targetable then
         log("Exit is visible")
         return leaveDuty()
     end
 
-    local inDungeon = table.valid(Duty:GetActiveDutyInfo())
     if Player.localmapid == 0 then
         wait(1000)
         return
@@ -1035,6 +1184,12 @@ function MsqClearHelper.Update()
         if KitanoiFuncs.AreKitanoiAddonsRunning("KDF") then
             log("Disabling KDF, not in dungeon")
             KitanoiFuncs.EnableAddon("kdf", false)
+        end
+        if MsqClearHelper.SoloTrial and MsqClearHelper.InDungeon then
+            -- Solo entry has no PF or party to disband. Keep ticking until DF
+            -- settings are restored, even if the quest step advanced in duty.
+            finishSoloTrial(MsqClearHelper.SoloTrial)
+            return true
         end
         if MsqClearHelper.InDungeon then
             log("Left dungeon, marking for disband")

@@ -5,7 +5,7 @@ class quests, gear upgrades and story duties.
 
 ## Features
 - Free class quests included for the job levelled.
-- Opt-in Duty Finder, or automated dungeon clears using a helper
+- Solo unsynced MSQ trials, normal Duty Finder, or automated clears using a helper
   (a second character running locally).
 - Ravana Extreme farming.
 
