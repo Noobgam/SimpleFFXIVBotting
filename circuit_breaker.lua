@@ -21,7 +21,7 @@ local function safeWorld()
         and not table.valid(Duty:GetActiveDutyInfo())
         and not MsqBootstrap.IsLattyDungeonHandoffActive()
         and not (KitanoiFuncs and KitanoiFuncs.AreKitanoiAddonsRunning("KDF"))
-        and not (MsqClearHelper and MsqClearHelper.CurrentDungeonId ~= nil)
+        and not (MsqClearHelper and (MsqClearHelper.CurrentDungeonId ~= nil or MsqClearHelper.SoloTrial ~= nil))
 end
 
 function CB.ResetLattyRestartDelay()

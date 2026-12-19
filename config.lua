@@ -12,6 +12,7 @@ end
 ---@field mode "Bootstrap"|"Ravana"|"Helper"
 ---@field skipCredits? boolean - destroy credit screens after 2.5 seconds; defaults to true
 ---@field circuitBreakers? boolean - recover Latty/profile/navigation stalls; defaults to false
+---@field soloUnsyncedTrials? boolean - override other routes for detected MSQ trials that allow unrestricted entry
 ---@field useDutyFinder? boolean - use Duty Finder for unsupported duties, or all story duties when helpers are disabled
 ---@field doNotUseHelpers? boolean - never publish or join multi-box helper clear requests
 ---@field useBlueQuestFilter? boolean - use Blue Quests instead of Aether Current quests in the Latty MSQ scope
@@ -27,6 +28,7 @@ local defaultConfig = {
     mode = "Bootstrap",
     skipCredits = true,
     circuitBreakers = false,
+    soloUnsyncedTrials = false,
     useDutyFinder = false,
     doNotUseHelpers = false,
 }

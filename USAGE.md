@@ -8,7 +8,7 @@ configuring the mode and duty routing.
 
 1. Log in on the character and job you want to level.
 2. Select **Bootstrap** in the **Mode** dropdown.
-3. Choose Duty Finder or a local helper below.
+3. Choose solo unsynced trials, Duty Finder, or a local helper below.
 4. Check **Enabled** to start. Uncheck it before changing setup or updating files.
 
 Bootstrap coordinates MSQ, current-job quests, gear and story duties. Free class
@@ -19,6 +19,20 @@ milestone is complete. Merely having a low-level class quest available does not
 start the class profile. The Scholar/Summoner pin chooses which job's milestones
 are checked. Running the class profile directly still processes eligible quests
 for the equipped job.
+
+### Solo unsynced MSQ trials — one client
+
+In **Bootstrap → Settings → Duty Handling**, enable **Solo unsynced MSQ trials**
+(off by default). This overrides **all other duty settings for eligible trials**,
+including helper settings, **Use Duty Finder**, and individual trial opt-outs.
+You do not need a helper or normal matchmaking. Start outside a party and queue.
+
+For a detected trial that allows unrestricted entry, Bootstrap selects
+**Unrestricted Party** with **Level Sync** off, queues the character alone, and
+uses the existing trial combat handling. After leaving, it restores the prior
+Finder settings and returns to questing. Entry eligibility does not guarantee
+your job/gear can beat the mechanics solo. Alliance raids and trials that do not
+allow unrestricted entry (e.g. The Interphos) keep their existing routing.
 
 ### Duty Finder — one client
 

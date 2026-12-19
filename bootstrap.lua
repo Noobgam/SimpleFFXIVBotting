@@ -777,18 +777,18 @@ function MsqBootstrap.CommonMsqCycle(params)
 
     -- Quest steps can advance before we leave the duty. Keep driving the helper
     -- until it has released KDF and cleaned up the party, even without a match.
-    if MsqClearHelper.Role == "farmer" and (MsqClearHelper.CurrentDungeonId ~= nil
+    if MsqClearHelper.Role == "farmer" and (MsqClearHelper.SoloTrial ~= nil or MsqClearHelper.CurrentDungeonId ~= nil
         or MsqClearHelper.NeededDungeon ~= nil or MsqClearHelper.InDungeon
         or MsqClearHelper.NeedToDisband) then
         MsqClearHelper.Update()
         return true
     end
 
-    if openJobChests() then
+    local neededDungeon = MsqClearHelper.DetectNeededDungeon()
+    if not MsqClearHelper.WantsSoloTrial(neededDungeon) and openJobChests() then
         return true
     end
 
-    local neededDungeon = MsqClearHelper.DetectNeededDungeon()
     if neededDungeon ~= nil then
         resetLattyRestartDebounce()
         local useDutyFinderWithoutHelpers = NoobgamConfigManager.Config.doNotUseHelpers == true

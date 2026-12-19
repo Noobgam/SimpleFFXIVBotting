@@ -282,6 +282,7 @@ local function buildBugReport()
     add("Quest Profile: " .. tostring(gQuestProfile or "None"))
     add("Bot Mode: " .. tostring(gBotMode or "None"))
     add("Active Profile: " .. tostring(MsqBootstrap.LastProfile or "None"))
+    add("Solo unsynced MSQ trials: " .. tostring(NoobgamConfigManager.Config.soloUnsyncedTrials == true))
     add("Use Duty Finder: " .. tostring(NoobgamConfigManager.Config.useDutyFinder or false))
     add("Do Not Use Helpers: " .. tostring(NoobgamConfigManager.Config.doNotUseHelpers or false))
     add("")
@@ -546,6 +547,17 @@ local function drawBootstrapSettings()
     GUI:Separator()
     ColoredText(0.8, 0.8, 0.2, "Duty Handling")
 
+    local solo, soloChanged = GUI:Checkbox("Solo unsynced MSQ trials", NoobgamConfigManager.Config.soloUnsyncedTrials == true)
+    if soloChanged then
+        NoobgamConfigManager.Config.soloUnsyncedTrials = solo
+        NoobgamConfigManager.SaveConfig()
+        if solo and MsqClearHelper.WantsSoloTrial(MsqClearHelper.CurrentDungeonId) then
+            NoobgamTaskManager.CancelJoinPF()
+        end
+    end
+    GUI:Text("Overrides ALL other duty settings for eligible trials:")
+    GUI:Text("helpers, normal Duty Finder, and trial opt-outs.")
+
     local doNotUseHelpers, helpersChanged = GUI:Checkbox(
         "Do not use helpers",
         NoobgamConfigManager.Config.doNotUseHelpers or false
@@ -575,7 +587,9 @@ local function drawBootstrapSettings()
         NoobgamConfigManager.SaveConfig()
     end
 
-    if doNotUseHelpers and useDutyFinder then
+    if solo then
+        ColoredText(0.9, 0.7, 0.2, "Eligible trials: solo only. Other duties: settings below.")
+    elseif doNotUseHelpers and useDutyFinder then
         ColoredText(0.2, 0.8, 0.2, "All detected story duties will use Duty Finder.")
     elseif doNotUseHelpers then
         ColoredText(0.9, 0.5, 0.2, "Story duties will pause; no helper requests will be sent.")

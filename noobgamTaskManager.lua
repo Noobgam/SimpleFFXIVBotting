@@ -899,6 +899,19 @@ end
 -- Public API
 -- ---------------------------------------------------------------------------
 
+-- A route change can happen between the queued button presses of a PF join.
+function NoobgamTaskManager.CancelJoinPF()
+    local queue = NoobgamTaskManager.TaskQueue
+    for i = #queue, 1, -1 do
+        if queue[i].type == "joinPF" then table.remove(queue, i) end
+    end
+    if NoobgamTaskManager.Task and NoobgamTaskManager.Task.type == "joinPF" then
+        restartTask()
+        NoobgamTaskManager.Task = nil
+        NoobgamTaskManager._TaskDone = false
+    end
+end
+
 function NoobgamTaskManager.Reset()
     log("Reset.")
     NoobgamTaskManager.Task = nil
