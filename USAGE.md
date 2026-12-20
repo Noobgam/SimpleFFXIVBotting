@@ -20,6 +20,11 @@ start the class profile. The Scholar/Summoner pin chooses which job's milestones
 are checked. Running the class profile directly still processes eligible quests
 for the equipped job.
 
+**Open job gear coffers** in Bootstrap settings is off by default. Leave it off to
+let Latty or the player handle gear coffers. When enabled, Bootstrap skips a
+coffer if it was not consumed after one attempt and continues questing. Change
+jobs or turn the option off and back on to retry skipped coffers.
+
 ### Solo unsynced MSQ trials — one client
 
 In **Bootstrap → Settings → Duty Handling**, enable **Solo unsynced MSQ trials**

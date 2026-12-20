@@ -729,11 +729,33 @@ for _, v in pairs(chestRanges) do
     end
 end
 
+local cofferJob
+local skippedCoffers = {}
+---@type {id: integer, count: integer, checkAt: number}|nil
+local pendingCoffer
+
+function MsqBootstrap.ResetCofferAttempts()
+    cofferJob, skippedCoffers, pendingCoffer = nil, {}, nil
+end
+
 local function openJobChests()
-    local in_dungeon = table.valid(Duty:GetActiveDutyInfo()) or Player.localmapid == 0
-    if in_dungeon then
-        return
+    if NoobgamConfigManager.Config.openJobCoffers ~= true then return false end
+    if Player.localmapid == 0 or table.valid(Duty:GetActiveDutyInfo()) then return false end
+    if cofferJob ~= Player.job then
+        MsqBootstrap.ResetCofferAttempts()
+        cofferJob = Player.job
     end
+    if pendingCoffer then
+        if Now() < pendingCoffer.checkAt then return true end
+        -- Cast() is a request, not proof that the game consumed the coffer.
+        if Inventory:GetItemCount(pendingCoffer.id) >= pendingCoffer.count then
+            skippedCoffers[pendingCoffer.id] = true
+            log("Skipping unopened coffer " .. pendingCoffer.id .. " on job " .. cofferJob)
+        end
+        pendingCoffer = nil
+    end
+    -- Wait for a normal opportunity instead of dismounting or interrupting a cast.
+    if Player.mountid ~= 0 or Player.incombat or Busy() then return false end
 
     local inventories = { 0, 1, 2, 3 }
 
@@ -741,12 +763,10 @@ local function openJobChests()
         local bag = Inventory:Get(invid)
         if table.valid(bag) then
             for _, item in pairs(bag:GetList()) do
-                if idIsChest[item.hqid] then
+                local id = item.hqid
+                if idIsChest[id] and not skippedCoffers[id] then
                     ensureProfileEnabled("none")
-                    if Player.mountid ~= 0 then
-                        Dismount()
-                        return true
-                    end
+                    pendingCoffer = {id = id, count = Inventory:GetItemCount(id), checkAt = Now() + 5000}
                     item:Cast()
                     return true
                 end
@@ -848,6 +868,7 @@ function MsqBootstrap.Update()
 end
 
 function MsqBootstrap.Reset()
+    MsqBootstrap.ResetCofferAttempts()
     MsqBootstrap.LattyWasRunning = nil
     resetLattyRestartDebounce()
     MsqBootstrap.LastLattyHandoffStage = nil

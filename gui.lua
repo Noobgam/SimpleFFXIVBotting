@@ -282,6 +282,7 @@ local function buildBugReport()
     add("Quest Profile: " .. tostring(gQuestProfile or "None"))
     add("Bot Mode: " .. tostring(gBotMode or "None"))
     add("Active Profile: " .. tostring(MsqBootstrap.LastProfile or "None"))
+    add("Open job gear coffers: " .. tostring(NoobgamConfigManager.Config.openJobCoffers == true))
     add("Solo unsynced MSQ trials: " .. tostring(NoobgamConfigManager.Config.soloUnsyncedTrials == true))
     add("Use Duty Finder: " .. tostring(NoobgamConfigManager.Config.useDutyFinder or false))
     add("Do Not Use Helpers: " .. tostring(NoobgamConfigManager.Config.doNotUseHelpers or false))
@@ -543,6 +544,15 @@ local function drawBootstrapSettings()
         NoobgamConfigManager.Config.questLevelCap = questLevelCap
         NoobgamConfigManager.SaveConfig()
     end
+
+    GUI:Separator()
+    local openCoffers, coffersChanged = GUI:Checkbox("Open job gear coffers", NoobgamConfigManager.Config.openJobCoffers == true)
+    if coffersChanged then
+        NoobgamConfigManager.Config.openJobCoffers = openCoffers
+        MsqBootstrap.ResetCofferAttempts()
+        NoobgamConfigManager.SaveConfig()
+    end
+    GUI:TextWrapped("Off by default. If a coffer does not open, skip it and continue questing.")
 
     GUI:Separator()
     ColoredText(0.8, 0.8, 0.2, "Duty Handling")
