@@ -11,7 +11,7 @@ configuring the mode and duty routing.
 3. Choose solo unsynced trials, Duty Finder, or a local helper below.
 4. Check **Enabled** to start. Uncheck it before changing setup or updating files.
 
-Bootstrap coordinates MSQ, current-job quests, gear and story duties. Free class
+Bootstrap coordinates MSQ, current-job quests and story duties. Free class
 quests are included for the job levelled, with class/role quest data through
 level 100. Bootstrap interleaves MSQ with the original level-30/50/60/70 job-quest
 milestones and their MSQ prerequisites, then returns to MSQ when the selected
@@ -19,11 +19,6 @@ milestone is complete. Merely having a low-level class quest available does not
 start the class profile. The Scholar/Summoner pin chooses which job's milestones
 are checked. Running the class profile directly still processes eligible quests
 for the equipped job.
-
-**Open job gear coffers** in Bootstrap settings is off by default. Leave it off to
-let Latty or the player handle gear coffers. When enabled, Bootstrap skips a
-coffer if it was not consumed after one attempt and continues questing. Change
-jobs or turn the option off and back on to retry skipped coffers.
 
 ### Solo unsynced MSQ trials — one client
 

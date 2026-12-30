@@ -211,39 +211,6 @@ local function drawDebugPanel()
         ColoredText(0.2, 0.8, 0.2, "No unskippable dungeons blocking")
     end
 
-    GUI:Separator()
-
-    -- Job Chest Check
-    ColoredText(0.8, 0.8, 0.2, "Job Chest Inventory")
-    GUI:Separator()
-
-    local chestRanges = {
-        { 20601, 20612, "IL 240 Coffers" },
-        { 20642, 20670, "IL 90 Coffers" },
-        { 20275, 20288, "IL 290 Coffers" },
-    }
-
-    local foundChests = false
-    for invid = 0, 3 do
-        local bag = Inventory:Get(invid)
-        if table.valid(bag) then
-            for _, item in pairs(bag:GetList()) do
-                if item then
-                    for _, range in ipairs(chestRanges) do
-                        if item.hqid >= range[1] and item.hqid <= range[2] then
-                            ColoredText(0.8, 0.5, 0.2, "Found: " .. (item.name or "Unknown") .. " (" .. range[3] .. ")")
-                            foundChests = true
-                        end
-                    end
-                end
-            end
-        end
-    end
-
-    if not foundChests then
-        GUI:Text("No job chests found")
-    end
-
     GUI:Unindent()
 end
 
@@ -282,7 +249,6 @@ local function buildBugReport()
     add("Quest Profile: " .. tostring(gQuestProfile or "None"))
     add("Bot Mode: " .. tostring(gBotMode or "None"))
     add("Active Profile: " .. tostring(MsqBootstrap.LastProfile or "None"))
-    add("Open job gear coffers: " .. tostring(NoobgamConfigManager.Config.openJobCoffers == true))
     add("Solo unsynced MSQ trials: " .. tostring(NoobgamConfigManager.Config.soloUnsyncedTrials == true))
     add("Use Duty Finder: " .. tostring(NoobgamConfigManager.Config.useDutyFinder or false))
     add("Do Not Use Helpers: " .. tostring(NoobgamConfigManager.Config.doNotUseHelpers or false))
@@ -544,15 +510,6 @@ local function drawBootstrapSettings()
         NoobgamConfigManager.Config.questLevelCap = questLevelCap
         NoobgamConfigManager.SaveConfig()
     end
-
-    GUI:Separator()
-    local openCoffers, coffersChanged = GUI:Checkbox("Open job gear coffers", NoobgamConfigManager.Config.openJobCoffers == true)
-    if coffersChanged then
-        NoobgamConfigManager.Config.openJobCoffers = openCoffers
-        MsqBootstrap.ResetCofferAttempts()
-        NoobgamConfigManager.SaveConfig()
-    end
-    GUI:TextWrapped("Off by default. If a coffer does not open, skip it and continue questing.")
 
     GUI:Separator()
     ColoredText(0.8, 0.8, 0.2, "Duty Handling")
